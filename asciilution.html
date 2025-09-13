@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCIIlution</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+        body { font-family: 'Share Tech Mono', monospace; background-color: #0f031f; color: #d9b3ff; padding: 8px; overflow: hidden; height: 100vh; text-shadow: 0 0 5px rgba(217, 179, 255, 0.5); line-height: 1.2; }
+        .header { text-align: center; padding: 8px; border: 1px solid #5a2d87; margin-bottom: 8px; background: #1f0838; display: flex; justify-content: space-between; align-items: center; position: relative; }
+        .header-title { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; color: #bf80ff; font-size: 12px; letter-spacing: 1px; }
+        .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 8px; padding: 8px; background: #1f0838; border: 1px solid #5a2d87; }
+        .canvas-container { border: 2px solid #5a2d87; background: #0f031f; height: calc(50vh - 30px); overflow: hidden; margin-bottom: 8px; position: relative; }
+        #asciiCanvas { font-family: 'Share Tech Mono', monospace; font-size: 12px; line-height: 1; white-space: pre; color: #d9b3ff; width: 100%; height: 100%; }
+        .stats-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; padding: 8px; background: #1f0838; border: 1px solid #5a2d87; 
+            max-height: calc(40vh - 20px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5a2d87 #1f0838; }
+        .stats-container::-webkit-scrollbar { width: 6px; }
+        .stats-container::-webkit-scrollbar-track { background: #1f0838; }
+        .stats-container::-webkit-scrollbar-thumb { background: #5a2d87; border-radius: 3px; }
+        .button { background: #2a0a4d; border: 1px solid #7340a3; color: #d9b3ff; padding: 6px 10px; cursor: pointer; font-family: 'Share Tech Mono', monospace; min-width: 100px; font-size: 12px; transition: all 0.2s; text-transform: uppercase; letter-spacing: 0.5px; }
+        .button:hover { background: #3a1563; }
+        .button:active { background: #1f0838; }
+        .stat-box { padding: 6px; background: #0f031f; border: 1px solid #5a2d87; font-size: 12px; overflow: hidden; }
+        .stat-title { font-weight: bold; margin-bottom: 4px; color: #bf80ff; border-bottom: 1px solid #5a2d87; padding-bottom: 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-row { display: flex; justify-content: space-between; margin: 2px 0; font-size: 11px; }
+        .stat-label { color: #a87fd9; }
+        .stat-value { font-weight: bold; color: #d9b3ff; }
+        .progress-bar { width: 100%; height: 6px; background: #1f0838; margin-top: 2px; border-radius: 2px; overflow: hidden; }
+        .progress-fill { height: 100%; background: #bf80ff; border-radius: 2px; }
+        .species-color { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+        .renegade { animation: pulse 2s infinite; color: #f52020 !important; }
+        .infected { animation: infected-pulse 1s infinite; color: #00ff00 !important; text-shadow: 0 0 5px #00ff00; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+        @keyframes infected-pulse { 0% { opacity: 1; text-shadow: 0 0 5px #00ff00; } 50% { opacity: 0.7; text-shadow: 0 0 10px #00ff00, 0 0 15px #00ff00; } 100% { opacity: 1; text-shadow: 0 0 5px #00ff00; } }
+        .log-container { position: absolute; top: 10px; right: 5px; width: 250px; max-height: calc(100% - 20px); overflow-y: auto; background: transparent; border: none; padding: 8px; font-size: 10px; color: #d9b3ff; font-family: 'Share Tech Mono', monospace; scrollbar-width: thin; scrollbar-color: #5a2d87 transparent; }
+        .log-container::-webkit-scrollbar { width: 4px; }
+        .log-container::-webkit-scrollbar-track { background: transparent; }
+        .log-container::-webkit-scrollbar-thumb { background: #5a2d87; border-radius: 2px; }
+        .log-entry { margin-bottom: 4px; opacity: 0.8; text-shadow: 0 0 3px #000; }
+        h1 { color: #bf80ff; font-size: 18px; text-transform: uppercase; letter-spacing: 1px; }
+        .faction-container { position: absolute; top: 10px; right: 250px; width: 250px; max-height: calc(100% - 20px); overflow-y: auto; background: transparent; border: none; padding: 8px; font-size: 10px; color: #d9b3ff; font-family: 'Share Tech Mono', monospace; scrollbar-width: thin; scrollbar-color: #5a2d87 transparent; }
+        .faction-container::-webkit-scrollbar { width: 4px; }
+        .faction-container::-webkit-scrollbar-track { background: transparent; }
+        .faction-container::-webkit-scrollbar-thumb { background: #5a2d87; border-radius: 2px; }
+        .faction-entry { margin-bottom: 6px; padding: 4px; border-bottom: 1px solid #5a2d87; }
+        .faction-title { font-weight: bold; color: #bf80ff; margin-bottom: 2px; }
+        .faction-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; font-size: 9px; }
+        
+        /* Эффект монитора */
+        .monitor-effect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: linear-gradient(to bottom, 
+                rgba(15, 3, 31, 0.03) 50%, 
+                rgba(217, 179, 255, 0.01) 50%);
+            background-size: 100% 4px;
+            z-index: 10;
+            opacity: 0.2;
+        }
+        
+        .monitor-glow {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            box-shadow: inset 0 0 30px rgba(217, 179, 255, 0.1);
+            z-index: 11;
+        }
+        
+        @media (max-width: 768px) {
+            .controls { flex-direction: column; align-items: center; }
+            .button { width: 100%; max-width: 200px; }
+            .stats-container { grid-template-columns: 1fr; max-height: calc(45vh - 20px); }
+            .log-container, .faction-container { width: 150px; font-size: 8px; }
+            #asciiCanvas { font-size: 8px; }
+        }
+        @media (max-width: 480px) {
+            .header { flex-direction: column; gap: 8px; }
+            .header-title { position: static; }
+            .canvas-container { height: calc(40vh - 30px); }
+            .stats-container { max-height: calc(45vh - 20px); }
+            .log-container, .faction-container { width: 120px; font-size: 7px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>AsciiLution: Ver. 3.14</h1>
+        <div class="header-title">Evolution machine by Ether Knot</div>
+        <div>
+            <button class="button" id="languageButton">ENGLISH</button>
+            <button class="button" id="fullscreenButton">ПОЛНЫЙ ЭКРАН</button>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <button class="button" id="speedButton">СКОРОСТЬ: x1</button>
+        <button class="button" id="pauseButton">ПАУЗА</button>
+        <button class="button" id="resetButton">ПЕРЕЗАПУСК</button>
+        <button class="button" id="addOrgButton">+5 ОРГ.</button>
+    </div>
+    
+    <div class="canvas-container">
+        <pre id="asciiCanvas"></pre>
+        <div class="monitor-effect"></div>
+        <div class="monitor-glow"></div>
+        <div class="faction-container" id="factionContainer"></div>
+        <div class="log-container" id="logContainer"></div>
+    </div>
+    
+    <div class="stats-container">
+        <div class="stat-box">
+            <div class="stat-title">ОБЩАЯ СТАТИСТИКА СИСТЕМЫ</div>
+            <div class="stat-row"><span class="stat-label">Плотность населения:</span><span class="stat-value" id="density">0%</span></div>
+            <div class="stat-row"><span class="stat-label">Виды:</span><span class="stat-value" id="speciesCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Ренегаты:</span><span class="stat-value" id="renegadesCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Зараженные:</span><span class="stat-value" id="infectedCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Фракции:</span><span class="stat-value" id="factionsCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Время:</span><span class="stat-value" id="timeValue">0</span></div>
+            <div class="stat-row"><span class="stat-label">Хищники:</span><span class="stat-value" id="hunters">0</span></div>
+            <div class="stat-row"><span class="stat-label">Жертвы:</span><span class="stat-value" id="preys">0</span></div>
+            <div class="stat-row"><span class="stat-label">Всеядные:</span><span class="stat-value" id="omnivores">0</span></div>
+            <div class="stat-row"><span class="stat-label">Еда:</span><span class="stat-value" id="foodCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Съедено еды:</span><span class="stat-value" id="totalEatenFood">0</span></div>
+            <div class="stat-row"><span class="stat-label">Съедено организмов:</span><span class="stat-value" id="totalEatenOrgs">0</span></div>
+        </div>
+        
+        <div class="stat-box">
+            <div class="stat-title">ДЕМОГРАФИЧЕСКАЯ СТАТИСТИКА</div>
+            <div class="stat-row"><span class="stat-label">Рождений:</span><span class="stat-value" id="birthCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Смертей:</span><span class="stat-value" id="deathCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Смертей от голода:</span><span class="stat-value" id="starvedCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Смертей от старости:</span><span class="stat-value" id="oldAgeCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Убито хищниками:</span><span class="stat-value" id="killedCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Смертей от болезни:</span><span class="stat-value" id="diseaseCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Средняя продолжительность жизни:</span><span class="stat-value" id="avgLifespan">0</span></div>
+            <div class="stat-row"><span class="stat-label">Макс. продолжительность жизни:</span><span class="stat-value" id="maxLifespan">0</span></div>
+            <div class="stat-row"><span class="stat-label">Коэффициент рождаемости:</span><span class="stat-value" id="birthRate">0</span></div>
+            <div class="stat-row"><span class="stat-label">Коэффициент смертности:</span><span class="stat-value" id="deathRate">0</span></div>
+        </div>
+        
+        <div class="stat-box">
+            <div class="stat-title">СРЕДНИЕ ПОКАЗАТЕЛИ ОРГАНИЗМОВ</div>
+            <div class="stat-row"><span class="stat-label">Возраст:</span><span class="stat-value" id="avgAge">0</span></div>
+            <div class="stat-row"><span class="stat-label">Энергия:</span><span class="stat-value" id="avgEnergy">0</span><div class="progress-bar"><div class="progress-fill" id="energyBar" style="width: 0%"></div></div></div>
+            <div class="stat-row"><span class="stat-label">Скорость:</span><span class="stat-value" id="avgSpeed">0</span></div>
+            <div class="stat-row"><span class="stat-label">Агрессия:</span><span class="stat-value" id="avgAggression">0</span><div class="progress-bar"><div class="progress-fill" id="aggressionBar" style="width: 0%"></div></div></div>
+            <div class="stat-row"><span class="stat-label">Восприятие:</span><span class="stat-value" id="avgPerception">0</span></div>
+            <div class="stat-row"><span class="stat-label">Потомство:</span><span class="stat-value" id="avgChildren">0</span></div>
+            <div class="stat-row"><span class="stat-label">Мутации:</span><span class="stat-value" id="mutationCount">0</span></div>
+            <div class="stat-row"><span class="stat-label">Популяционный рост:</span><span class="stat-value" id="populationGrowth">0</span></div>
+        </div>
+        
+        <div id="speciesInfo"></div>
+    </div>
+
+    <script>
+        const config = {
+            width: 120, height: 35, speed: 1, paused: false, maxOrganisms: 200, foodSpawnChance: 0.01, maxAge: 1000,
+            updateInterval: 1000 / 20, renegadeChance: 0.001, newSpeciesMutationChance: 0.005, language: 'ru', maxLogEntries: 20,
+            randomPhraseInterval: 5000, diseaseChance: 0.0008, diseaseSpreadChance: 0.3, factionFormationChance: 0.002, factionMinSize: 2,
+            factionWarChance: 0.005, factionColorChange: 0.3, initialFactionDelay: 1000, peacefulCoexistenceChance: 0.3, 
+            oasisSpawnChance: 0.002, factionJoinChance: 0.1, randomEventChance: 0.0003
+        };
+
+        const localization = {
+            ru: {
+                title: "AsciiLution: Ver. 3.14", speedButton: "СКОРОСТЬ: x", pauseButton: "ПАУЗА", resumeButton: "ПРОДОЛЖИТЬ",
+                resetButton: "ПЕРЕЗАПУСК", addOrgButton: "+5 ОРГ.", languageButton: "ENGLISH", fullscreenButton: "ПОЛНЫЙ ЭКРАН",
+                systemStats: "ОБЩАЯ СТАТИСТИКА СИСТЕМЫ", density: "Плотность населения:", species: "Виды:", renegades: "Ренегаты:",
+                infected: "Зараженные:", factions: "Фракции:", time: "Время:", hunters: "Хищники:", preys: "Жертвы:", omnivores: "Всеядные:",
+                food: "Еда:", eatenFood: "Съедено еды:", eatenOrgs: "Съедено организмов:", demoStats: "ДЕМОГРАФИЧЕСКАЯ СТАТИСТИКА",
+                births: "Рождений:", deaths: "Смертей:", starved: "Смертей от голода:", oldAge: "Смертей от старости:", killed: "Убито хищниками:",
+                disease: "Смертей от болезни:", avgLifespan: "Средняя продолжительность жизни:", maxLifespan: "Макс. продолжительность жизни:",
+                birthRate: "Коэффициент рождаемости:", deathRate: "Коэффициент смертности:", orgStats: "СРЕДНИЕ ПОКАЗАТЕЛИ ОРГАНИЗМОВ",
+                age: "Возраст:", energy: "Энергия:", speed: "Скорость:", aggression: "Агрессия:", perception: "Восприятие:", children: "Потомство:",
+                mutations: "Мутации:", populationGrowth: "Популяционный рост:", speciesTitle: "ВИД ", individuals: "Особи:", type: "Тип:",
+                predators: "Хищники", prey: "Жертвы", omnivoresText: "Всеядные", noSpecies: "Нет активных видов", renegade: "РЕНЕГАТ",
+                factionStats: "СТАТИСТИКА ФРАКЦИЙ", factionMembers: "Участники:", factionPower: "Сила:", factionWars: "Войны:",
+                log: {
+                    newSpecies: "НОВЫЙ ВИД ПОЯВИЛСЯ! ID: ", renegade: "РЕНЕГАТ ПОЯВИЛСЯ!", foodLow: "ЕДА НА ИСХОДЕ",
+                    populationDecline: "ПОПУЛЯЦИЯ СОКРАЩАЕТСЯ", populationGrowth: "ПОПУЛЯЦИЯ РАСТЕТ", disease: "ОРГАНИЗМ ЗАРАЖЕН!",
+                    faction: "НОВАЯ ФРАКЦИЯ ОБРАЗОВАНА! ID: ", factionWar: "ФРАКЦИИ НАЧАЛИ ВОЙНУ! ", factionWin: "ФРАКЦИЯ ПОБЕДИЛА: ",
+                    oasisSpawn: "НОВЫЕ ОСОБИ В ОАЗИСЕ!", strangeBerry: " съел странную ягоду и вырвал нутро!",
+                    mutationSurge: " пережил мутационный всплеск!", timeAnomaly: " попал во временную аномалию!",
+                    predatorEvolution: " эволюционировал в суперхищника!", preyIntelligence: " развил необычайный интеллект!",
+                    energySurge: " поглотил энергетическую волну!", psychicBond: " установил псионическую связь!",
+                    dimensionalTear: " попал в разрыв измерений!", ancientArtifact: " нашел древний артефакт!",
+                    symbioticFusion: " слился в симбиозе с другим организмом!"
+                }
+            },
+            en: {
+                title: "AsciiLution: Ver. 3.14", speedButton: "SPEED: x", pauseButton: "PAUSE", resumeButton: "RESUME",
+                resetButton: "RESTART", addOrgButton: "+5 ORGS.", languageButton: "РУССКИЙ", fullscreenButton: "FULLSCREEN",
+                systemStats: "SYSTEM STATISTICS", density: "Population density:", species: "Species:", renegades: "Renegades:",
+                infected: "Infected:", factions: "Factions:", time: "Time:", hunters: "Hunters:", preys: "Preys:", omnivores: "Omnivores:",
+                food: "Food:", eatenFood: "Food eaten:", eatenOrgs: "Organisms eaten:", demoStats: "DEMOGRAPHIC STATISTICS",
+                births: "Births:", deaths: "Deaths:", starved: "Starved:", oldAge: "Old age:", killed: "Killed:", disease: "Disease deaths:",
+                avgLifespan: "Average lifespan:", maxLifespan: "Max lifespan:", birthRate: "Birth rate:", deathRate: "Death rate:",
+                orgStats: "AVERAGE ORGANISM STATS", age: "Age:", energy: "Energy:", speed: "Speed:", aggression: "Aggression:",
+                perception: "Perception:", children: "Children:", mutations: "Mutations:", populationGrowth: "Population growth:",
+                speciesTitle: "SPECIES ", individuals: "Individuals:", type: "Type:", predators: "Predators", prey: "Prey",
+                omnivoresText: "Omnivores", noSpecies: "No active species", renegade: "RENEGADE", factionStats: "FACTION STATISTICS",
+                factionMembers: "Members:", factionPower: "Power:", factionWars: "Wars:",
+                log: {
+                    newSpecies: "NEW SPECIES APPEARED! ID: ", renegade: "RENEGADE APPEARED!", foodLow: "FOOD RUNNING LOW",
+                    populationDecline: "POPULATION DECLINING", populationGrowth: "POPULATION GROWING", disease: "ORGANISM INFECTED!",
+                    faction: "NEW FACTION FORMED! ID: ", factionWar: "FACTIONS STARTED WAR! ", factionWin: "FACTION VICTORY: ",
+                    oasisSpawn: "NEW ORGANISMS IN OASIS!", strangeBerry: " ate a strange berry and vomited guts!",
+                    mutationSurge: " experienced a mutation surge!", timeAnomaly: " encountered a time anomaly!",
+                    predatorEvolution: " evolved into a superpredator!", preyIntelligence: " developed unusual intelligence!",
+                    energySurge: " absorbed an energy wave!", psychicBond: " established a psionic bond!",
+                    dimensionalTear: " fell into a dimensional tear!", ancientArtifact: " found an ancient artifact!",
+                    symbioticFusion: " fused in symbiosis with another organism!"
+                }
+            }
+        };
+
+        const factionNames = {
+            ru: ["Альфа", "Бета", "Гамма", "Дельта", "Эпсилон", "Зета", "Эта", "Тета", "Йота", "Каппа", "Легион", "Клан", "Орда", "Союз", "Братство", "170", "Корпус", "Дивизия", "Батальон", "Отряд", "Стража", "Хранители", "Защитники", "Воины", "Следопыты", "Охотники", "Собиратели", "Строители", "Изобретатели", "Исследователи"],
+            en: ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Legion", "Clan", "Horde", "Union", "Brotherhood", "Sect", "Corps", "Division", "Battalion", "Squad", "Guard", "Keepers", "Defenders", "Warriors", "Pathfinders", "Hunters", "Gatherers", "Builders", "Inventors", "Explorers"]
+        };
+
+        const speciesColors = ["#c49268", "#ccc38d", "#76cfb1", "#699ab3", "#a46fbf", "#8cb877", "#c7c781", "#88CC88", "#CC88CC", "#8888CC", "#CC8844", "#7bc9a2"];
+        const factionColors = ["#d17171", "#8cc28c", "#a3a3d6", "#a6a668", "#915c91", "#6db3b3", "#cc956e", "#a285cc", "#CC0055", "#55CC00", "#00CC55", "#550055"];
+
+        const state = {
+            organisms: [], foods: [], oasis: [], species: new Map(), factions: new Map(), time: 0, lastUpdate: Date.now(),
+            nextSpeciesId: 6, nextFactionId: 1, stats: { totalEatenFood: 0, totalEatenOrganisms: 0, starvedCount: 0, oldAgeCount: 0,
+            killedCount: 0, diseaseCount: 0, birthCount: 0, deathCount: 0, mutationCount: 0, maxLifespan: 0, totalLifespan: 0,
+            deadOrganisms: 0, renegadesCount: 0, infectedCount: 0 }, history: { population: [], food: [], time: [] }, logEntries: [],
+            lastRandomPhraseTime: 0, allowFactions: false
+        };
+
+        const elements = {
+            asciiCanvas: document.getElementById('asciiCanvas'), density: document.getElementById('density'), speciesCount: document.getElementById('speciesCount'),
+            renegadesCount: document.getElementById('renegadesCount'), infectedCount: document.getElementById('infectedCount'), factionsCount: document.getElementById('factionsCount'),
+            timeValue: document.getElementById('timeValue'), hunters: document.getElementById('hunters'), preys: document.getElementById('preys'), omnivores: document.getElementById('omnivores'),
+            foodCount: document.getElementById('foodCount'), totalEatenFood: document.getElementById('totalEatenFood'), totalEatenOrgs: document.getElementById('totalEatenOrgs'),
+            avgAge: document.getElementById('avgAge'), avgEnergy: document.getElementById('avgEnergy'), energyBar: document.getElementById('energyBar'), avgSpeed: document.getElementById('avgSpeed'),
+            avgAggression: document.getElementById('avgAggression'), aggressionBar: document.getElementById('aggressionBar'), avgPerception: document.getElementById('avgPerception'),
+            avgChildren: document.getElementById('avgChildren'), starvedCount: document.getElementById('starvedCount'), oldAgeCount: document.getElementById('oldAgeCount'),
+            killedCount: document.getElementById('killedCount'), diseaseCount: document.getElementById('diseaseCount'), birthCount: document.getElementById('birthCount'),
+            deathCount: document.getElementById('deathCount'), avgLifespan: document.getElementById('avgLifespan'), maxLifespan: document.getElementById('maxLifespan'),
+            birthRate: document.getElementById('birthRate'), deathRate: document.getElementById('deathRate'), mutationCount: document.getElementById('mutationCount'),
+            populationGrowth: document.getElementById('populationGrowth'), speciesInfo: document.getElementById('speciesInfo'), speedButton: document.getElementById('speedButton'),
+            pauseButton: document.getElementById('pauseButton'), resetButton: document.getElementById('resetButton'), addOrgButton: document.getElementById('addOrgButton'),
+            languageButton: document.getElementById('languageButton'), fullscreenButton: document.getElementById('fullscreenButton'),
+            logContainer: document.getElementById('logContainer'), factionContainer: document.getElementById('factionContainer')
+        };
+
+        class Organism {
+            constructor(x, y, speciesId, parent = null) {
+                // Гарантируем, что организмы появляются в пределах границ
+                this.x = Math.max(0, Math.min(config.width - 1, x));
+                this.y = Math.max(0, Math.min(config.height - 1, y));
+                this.speciesId = speciesId; this.energy = 100; this.age = 0; this.cooldown = 0;
+                this.color = speciesColors[speciesId % speciesColors.length]; this.parent = parent; this.mutations = 0;
+                this.isRenegade = false; this.isInfected = false; this.infectionTime = 0; this.factionId = null;
+                
+                if (parent) {
+                    this.speed = Math.max(0.1, parent.speed * (0.9 + Math.random() * 0.2));
+                    this.aggression = Math.max(0, Math.min(1, parent.aggression * (0.9 + Math.random() * 0.2)));
+                    this.perception = Math.max(1, parent.perception * (0.9 + Math.random() * 0.2));
+                    this.maxAge = Math.max(100, parent.maxAge * (0.9 + Math.random() * 0.2));
+                    
+                    if (parent.isInfected && Math.random() < 0.7) this.infect();
+                    if (Math.random() < config.renegadeChance && !parent.isRenegade) this.becomeRenegade();
+                    
+                    const activeSpecies = Array.from(state.species.values()).filter(s => s.count > 0).length;
+                    if (activeSpecies === 1 && Math.random() < config.newSpeciesMutationChance) this.createNewSpecies();
+                    
+                    if (Math.abs(this.speed - parent.speed) > 0.05) this.mutations++;
+                    if (Math.abs(this.aggression - parent.aggression) > 0.05) this.mutations++;
+                    if (Math.abs(this.perception - parent.perception) > 0.5) this.mutations++;
+                    if (Math.abs(this.maxAge - parent.maxAge) > 10) this.mutations++;
+                    
+                    state.stats.mutationCount += this.mutations;
+                } else {
+                    this.speed = 0.5 + Math.random(); this.aggression = Math.random(); this.perception = 5 + Math.random() * 10;
+                    this.maxAge = 500 + Math.random() * 500;
+                    if (Math.random() < config.renegadeChance) this.becomeRenegade();
+                    if (Math.random() < config.diseaseChance) this.infect();
+                }
+                
+                this.symbol = this.getSymbol(); this.isHunter = this.aggression > 0.7; this.isPrey = this.aggression < 0.3;
+                this.isOmnivore = !this.isHunter && !this.isPrey; this.eatenFood = 0; this.eatenOrganisms = 0; this.children = 0;
+                this.starved = false; this.killed = false; this.birthTime = state.time;
+                
+                if (this.isRenegade) { state.stats.renegadesCount++; addLogEntry(localization[config.language].log.renegade); }
+                if (state.allowFactions && Math.random() < config.factionFormationChance && !this.factionId) this.createFaction();
+            }
+            
+            becomeRenegade() {
+                this.isRenegade = true; this.aggression = 0.76; this.speed *= 0.6; this.maxAge *= 0.7; this.energyConsumption = 2.0; this.color = "#FF66CC";
+            }
+            
+            infect() { this.isInfected = true; this.infectionTime = state.time; state.stats.infectedCount++; addLogEntry(localization[config.language].log.disease); }
+            
+            createFaction() {
+                const newFactionId = state.nextFactionId++; this.factionId = newFactionId;
+                const names = factionNames[config.language];
+                const factionName = names[Math.floor(Math.random() * names.length)] + " " + names[Math.floor(Math.random() * names.length)];
+                const factionColor = factionColors[newFactionId % factionColors.length];
+                state.factions.set(newFactionId, { id: newFactionId, name: factionName, speciesId: this.speciesId, members: [this],
+                    color: factionColor, power: 10, wars: 0, wins: 0 });
+                this.color = factionColor;
+                addLogEntry(localization[config.language].log.faction + factionName);
+            }
+            
+            createNewSpecies() {
+                const newSpeciesId = state.nextSpeciesId++; this.speciesId = newSpeciesId; this.color = speciesColors[newSpeciesId % speciesColors.length];
+                state.species.set(newSpeciesId, { id: newSpeciesId, count: 0, symbol: ['≑', '#', '$', '￥', '&', '*', 'Ѫ', '÷', '∻', '!'][newSpeciesId % 10],
+                    color: this.color, totalAge: 0, totalEnergy: 0, totalSpeed: 0, totalAggression: 0, totalPerception: 0, totalEatenFood: 0,
+                    totalEatenOrganisms: 0, totalChildren: 0, totalMutations: 0, maxAge: 0, maxEnergy: 0, hunters: 0, preys: 0, omnivores: 0,
+                    renegades: 0, infected: 0 });
+                addLogEntry(localization[config.language].log.newSpecies + newSpeciesId);
+                for (let i = 0; i < 3; i++) {
+                    const twin = new Organism(this.x + (Math.random() - 0.5) * 5, this.y + (Math.random() - 0.5) * 5, newSpeciesId, this.parent);
+                    state.organisms.push(twin);
+                }
+            }
+
+            getSymbol() {
+                if (this.isRenegade) return 'R';
+                if (this.isInfected) return '☠';
+                const species = state.species.get(this.speciesId);
+                return species ? species.symbol : '∝';
+            }
+
+            update() {
+                this.age++;
+                if (this.isInfected) {
+                    this.energy -= 0.15;
+                    if (Math.random() < 0.001) {
+                        state.stats.diseaseCount++; state.stats.deathCount++; state.stats.totalLifespan += this.age; state.stats.deadOrganisms++;
+                        state.stats.infectedCount--; if (this.isRenegade) state.stats.renegadesCount--; return false;
+                    }
+                }
+                
+                const energyConsumption = this.isRenegade ? 0.2 : 0.1;
+                this.energy -= energyConsumption + (this.speed * 0.05);
+                
+                if (this.age > this.maxAge) {
+                    state.stats.oldAgeCount++; state.stats.deathCount++; state.stats.totalLifespan += this.age; state.stats.deadOrganisms++;
+                    if (this.isRenegade) state.stats.renegadesCount--; if (this.isInfected) state.stats.infectedCount--; return false;
+                }
+                
+                if (this.energy <= 0) {
+                    state.stats.starvedCount++; state.stats.deathCount++; state.stats.totalLifespan += this.age; state.stats.deadOrganisms++;
+                    this.starved = true; if (this.isRenegade) state.stats.renegadesCount--; if (this.isInfected) state.stats.infectedCount--; return false;
+                }
+                
+                this.cooldown = Math.max(0, this.cooldown - 1);
+                let target = this.findTarget();
+                
+                if (target) {
+                    const dx = target.x - this.x; const dy = target.y - this.y; const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist > 0.5) { 
+                        this.x += (dx / dist) * this.speed * 0.7; 
+                        this.y += (dy / dist) * this.speed * 0.7; 
+                    }
+                } else { 
+                    this.x += (Math.random() - 0.5) * 2 * this.speed; 
+                    this.y += (Math.random() - 0.5) * 2 * this.speed; 
+                }
+
+                // Ограничиваем движение в пределах границ
+                this.x = Math.max(0, Math.min(config.width - 1, this.x));
+                this.y = Math.max(0, Math.min(config.height - 1, this.y));
+                
+                this.eatFood(); this.hunt(); this.spreadDisease(); this.interact();
+                if (this.factionId && Math.random() < config.factionWarChance) this.startWar();
+                return true;
+            }
+            
+            findTarget() {
+                let closestTarget = null; let minDist = this.perception;
+                for (const food of state.foods) {
+                    const dx = food.x - this.x; const dy = food.y - this.y; const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < minDist) { minDist = dist; closestTarget = food; }
+                }
+                
+                if (this.isHunter || this.isRenegade) {
+                    for (const org of state.organisms) {
+                        if (org !== this && (org.isPrey || (this.isRenegade && !org.isRenegade))) {
+                            const dx = org.x - this.x; const dy = org.y - this.y; const dist = Math.sqrt(dx * dx + dy * dy);
+                            if (dist < minDist) { minDist = dist; closestTarget = org; }
+                        }
+                    }
+                }
+                
+                if (this.isPrey && !this.isRenegade) {
+                    for (const org of state.organisms) {
+                        if (org !== this && (org.isHunter || org.isRenegade)) {
+                            const dx = org.x - this.x; const dy = org.y - this.y; const dist = Math.sqrt(dx * dx + dy * dy);
+                            if (dist < this.perception) { minDist = dist; closestTarget = { x: this.x - dx, y: this.y - dy }; }
+                        }
+                    }
+                }
+                return closestTarget;
+            }
+
+            eatFood() {
+                for (let i = state.foods.length - 1; i >= 0; i--) {
+                    const food = state.foods[i]; const dx = Math.abs(this.x - food.x); const dy = Math.abs(this.y - food.y); const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 1.5) {
+                        const energyGain = this.isRenegade ? 30 : 20; this.energy = Math.min(100, this.energy + energyGain); this.eatenFood++;
+                        state.stats.totalEatenFood++; state.foods.splice(i, 1); break;
+                    }
+                }
+            }
+            
+            hunt() {
+                for (let i = state.organisms.length - 1; i >= 0; i--) {
+                    const org = state.organisms[i]; if (org === this) continue;
+                    const dx = Math.abs(this.x - org.x); const dy = Math.abs(this.y - org.y); const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 1.5) {
+                        if ((this.isHunter || this.isRenegade) && (org.isPrey || (this.isRenegade && !org.isRenegade))) {
+                            if (Math.random() < this.aggression) {
+                                org.energy -= this.isRenegade ? 70 : 50; const energyGain = this.isRenegade ? 40 : 30;
+                                this.energy = Math.min(100, this.energy + energyGain); this.eatenOrganisms++; state.stats.totalEatenOrganisms++;
+                                if (org.energy <= 0) {
+                                    org.killed = true; state.stats.killedCount++; state.stats.deathCount++; state.stats.totalLifespan += org.age; state.stats.deadOrganisms++;
+                                    if (org.isRenegade) state.stats.renegadesCount--; if (org.isInfected) state.stats.infectedCount--; state.organisms.splice(i, 1);
+                                }
+                                break;
+                            }
+                        } else if (this.isOmnivore && org.isPrey && this.energy < 30) {
+                            if (Math.random() < this.aggression * 0.5) {
+                                org.energy -= 30; this.energy = Math.min(100, this.energy + 20); this.eatenOrganisms++; state.stats.totalEatenOrganisms++;
+                                if (org.energy <= 0) {
+                                    org.killed = true; state.stats.killedCount++; state.stats.deathCount++; state.stats.totalLifespan += org.age; state.stats.deadOrganisms++;
+                                    if (org.isRenegade) state.stats.renegadesCount--; if (org.isInfected) state.stats.infectedCount--; state.organisms.splice(i, 1);
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            spreadDisease() {
+                if (!this.isInfected) return;
+                for (const org of state.organisms) {
+                    if (org === this || org.isInfected) continue;
+                    const dx = Math.abs(this.x - org.x); const dy = Math.abs(this.y - org.y); const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 2 && Math.random() < config.diseaseSpreadChance) org.infect();
+                }
+            }
+
+            interact() {
+                for (const other of state.organisms) {
+                    if (other === this) continue;
+                    const dx = Math.abs(this.x - other.x); const dy = Math.abs(this.y - other.y); const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 2 && other.speciesId === this.speciesId && !this.isRenegade && !other.isRenegade) {
+                        if (this.cooldown === 0 && other.cooldown === 0 && this.energy > 60 && other.energy > 60) { this.reproduce(); break; }
+                        if (this.factionId && !other.factionId && Math.random() < config.factionJoinChance) {
+                            other.factionId = this.factionId; const faction = state.factions.get(this.factionId);
+                            if (faction) { faction.members.push(other); other.color = faction.color; }
+                        }
+                    }
+                    if (dist < 2 && ((this.isOmnivore && other.isPrey) || (this.isPrey && other.isOmnivore))) {
+                        if (Math.random() < config.peacefulCoexistenceChance) {
+                            this.energy = Math.min(100, this.energy + 2); other.energy = Math.min(100, other.energy + 2);
+                        }
+                    }
+                }
+            }
+            
+            startWar() {
+                const myFaction = state.factions.get(this.factionId); if (!myFaction || myFaction.members.length < config.factionMinSize) return;
+                let enemyFaction = null;
+                for (const faction of state.factions.values()) {
+                    if (faction.id !== this.factionId && faction.members.length >= config.factionMinSize) { enemyFaction = faction; break; }
+                }
+                if (!enemyFaction) return;
+                myFaction.wars++; enemyFaction.wars++;
+                addLogEntry(localization[config.language].log.factionWar + myFaction.name + " vs " + enemyFaction.name);
+                const myPower = myFaction.members.length * myFaction.power; const enemyPower = enemyFaction.members.length * enemyFaction.power;
+                const totalPower = myPower + enemyPower;
+                if (Math.random() < myPower / totalPower) {
+                    myFaction.wins++; myFaction.power += 2; enemyFaction.power = Math.max(1, enemyFaction.power - 2);
+                    if (enemyFaction.members.length > 0) {
+                        const victimIndex = Math.floor(Math.random() * enemyFaction.members.length); const victim = enemyFaction.members[victimIndex]; victim.energy = 0;
+                    }
+                    addLogEntry(localization[config.language].log.factionWin + myFaction.name);
+                } else {
+                    enemyFaction.wins++; enemyFaction.power += 2; myFaction.power = Math.max(1, myFaction.power - 2);
+                    if (myFaction.members.length > 0) {
+                        const victimIndex = Math.floor(Math.random() * myFaction.members.length); const victim = myFaction.members[victimIndex]; victim.energy = 0;
+                    }
+                    addLogEntry(localization[config.language].log.factionWin + enemyFaction.name);
+                }
+            }
+
+            reproduce() {
+                if (state.organisms.length >= config.maxOrganisms) return;
+                this.energy -= 30; this.cooldown = 50; this.children++; state.stats.birthCount++;
+                const child = new Organism(this.x + (Math.random() - 0.5) * 5, this.y + (Math.random() - 0.5) * 5, this.speciesId, this);
+                if (this.factionId && Math.random() < 0.8) {
+                    child.factionId = this.factionId; const faction = state.factions.get(this.factionId);
+                    if (faction) { faction.members.push(child); child.color = faction.color; }
+                }
+                state.organisms.push(child);
+            }
+        }
+
+        function createOasis() {
+            state.oasis = [];
+            const centerX = Math.floor(config.width * 0.7); const centerY = Math.floor(config.height * 0.6); const radius = 8;
+            for (let i = 0; i < 15; i++) {
+                const angle = Math.random() * Math.PI * 2; const dist = radius + Math.random() * 3;
+                const x = Math.floor(centerX + Math.cos(angle) * dist); const y = Math.floor(centerY + Math.sin(angle) * dist);
+                if (x >= 0 && x < config.width && y >= 0 && y < config.height) state.oasis.push({x, y, symbol: 'ʌ', color: '#888888'});
+            }
+            for (let i = 0; i < 10; i++) {
+                const x = centerX - 4 + Math.random() * 8; const y = centerY - 4 + Math.random() * 8;
+                if (x >= 0 && x < config.width && y >= 0 && y < config.height) state.oasis.push({x: Math.floor(x), y: Math.floor(y), symbol: '‡', color: '#00AA00'});
+            }
+            for (let i = 0; i < 12; i++) {
+                const x = centerX - 5 + Math.random() * 10; const y = centerY - 5 + Math.random() * 10;
+                if (x >= 0 && x < config.width && y >= 0 && y < config.height) state.oasis.push({x: Math.floor(x), y: Math.floor(y), symbol: '⁂', color: '#00CC00'});
+            }
+        }
+
+        function checkOasisSpawn() {
+            if (Math.random() < config.oasisSpawnChance && state.organisms.length < config.maxOrganisms - 3) {
+                const centerX = Math.floor(config.width * 0.7); const centerY = Math.floor(config.height * 0.6);
+                for (let i = 0; i < 3; i++) {
+                    const speciesId = Math.floor(Math.random() * 5) + 1;
+                    const x = centerX - 3 + Math.random() * 6; const y = centerY - 3 + Math.random() * 6;
+                    state.organisms.push(new Organism(x, y, speciesId));
+                }
+                addLogEntry(localization[config.language].log.oasisSpawn);
+            }
+        }
+
+        function triggerRandomEvent() {
+            if (state.organisms.length === 0 || Math.random() > config.randomEventChance) return;
+            
+            const events = [
+                // Странная ягода - организм съедает что-то странное
+                function() {
+                    const org = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    org.energy -= 50;
+                    if (org.energy <= 0) {
+                        state.stats.deathCount++; state.stats.totalLifespan += org.age; state.stats.deadOrganisms++;
+                        if (org.isRenegade) state.stats.renegadesCount--; if (org.isInfected) state.stats.infectedCount--;
+                        state.organisms.splice(state.organisms.indexOf(org), 1);
+                        addLogEntry("Особь " + org.speciesId + localization[config.language].log.strangeBerry + " И УМЕРЛА!");
+                    } else {
+                        addLogEntry("Особь " + org.speciesId + localization[config.language].log.strangeBerry);
+                    }
+                },
+                
+                // Мутационный всплеск
+                function() {
+                    const org = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    org.speed *= 1.5;
+                    org.perception *= 1.3;
+                    org.aggression = Math.min(1, org.aggression * 1.2);
+                    org.color = "#FF9900";
+                    addLogEntry("Особь " + org.speciesId + localization[config.language].log.mutationSurge);
+                },
+                
+                // Временная аномалия
+                function() {
+                    const org = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    org.age -= 50;
+                    if (org.age < 0) org.age = 0;
+                    org.energy = 100;
+                    addLogEntry("Особь " + org.speciesId + localization[config.language].log.timeAnomaly);
+                },
+                
+                // Эволюция в суперхищника
+                function() {
+                    if (state.organisms.filter(o => o.isHunter).length === 0) return;
+                    const hunters = state.organisms.filter(o => o.isHunter);
+                    const org = hunters[Math.floor(Math.random() * hunters.length)];
+                    org.aggression = 0.95;
+                    org.speed *= 1.4;
+                    org.perception *= 1.5;
+                    org.color = "#FF0000";
+                    addLogEntry("Особь " + org.speciesId + localization[config.language].log.predatorEvolution);
+                },
+                
+                // Развитие интеллекта у жертвы
+                function() {
+                    if (state.organisms.filter(o => o.isPrey).length === 0) return;
+                    const preys = state.organisms.filter(o => o.isPrey);
+                    const org = preys[Math.floor(Math.random() * preys.length)];
+                    org.perception *= 2;
+                    org.speed *= 1.2;
+                    org.aggression = Math.max(0.1, org.aggression * 0.7);
+                    org.color = "#00FFFF";
+                    addLogEntry("Особь " + org.speciesId + localization[config.language].log.preyIntelligence);
+                },
+                
+                // Энергетическая волна
+                function() {
+                    const org = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    org.energy = 150;
+                    org.maxAge += 100;
+                    org.color = "#FFFF00";
+                    addLogEntry("Особь " + org.speciesId + localization[config.language].log.energySurge);
+                },
+                
+                // Псионическая связь
+                function() {
+                    if (state.organisms.length < 2) return;
+                    const org1 = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    let org2;
+                    do {
+                        org2 = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    } while (org1 === org2);
+                    
+                    org1.perception += org2.perception * 0.3;
+                    org2.perception += org1.perception * 0.3;
+                    org1.color = "#FF00FF";
+                    org2.color = "#FF00FF";
+                    addLogEntry("Особи " + org1.speciesId + " и " + org2.speciesId + localization[config.language].log.psychicBond);
+                },
+                
+                // Разрыв измерений
+                function() {
+                    const org = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    org.x = Math.random() * config.width;
+                    org.y = Math.random() * config.height;
+                    org.energy -= 30;
+                    org.color = "#9900FF";
+                    addLogEntry("Особь " + org.speciesId + localization[config.language].log.dimensionalTear);
+                },
+                
+                // Древний артефакт
+                function() {
+                    const org = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    org.mutations += 5;
+                    org.speed *= 1.2;
+                    org.perception *= 1.2;
+                    org.maxAge += 200;
+                    org.color = "#00FF00";
+                    addLogEntry("Особь " + org.speciesId + localization[config.language].log.ancientArtifact);
+                },
+                
+                // Симбиотическое слияние
+                function() {
+                    if (state.organisms.length < 2 || state.organisms.length >= config.maxOrganisms) return;
+                    const org1 = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    let org2;
+                    do {
+                        org2 = state.organisms[Math.floor(Math.random() * state.organisms.length)];
+                    } while (org1 === org2);
+                    
+                    const newX = (org1.x + org2.x) / 2;
+                    const newY = (org1.y + org2.y) / 2;
+                    
+                    // Создаем нового организма с усредненными характеристиками
+                    const newOrg = new Organism(newX, newY, org1.speciesId);
+                    newOrg.speed = (org1.speed + org2.speed) / 2 * 1.1;
+                    newOrg.perception = (org1.perception + org2.perception) / 2 * 1.1;
+                    newOrg.aggression = (org1.aggression + org2.aggression) / 2;
+                    newOrg.energy = (org1.energy + org2.energy) / 2;
+                    newOrg.maxAge = (org1.maxAge + org2.maxAge) / 2 * 1.2;
+                    newOrg.color = "#00AA77";
+                    
+                    state.organisms.push(newOrg);
+                    
+                    // Удаляем исходные организмы
+                    state.organisms.splice(state.organisms.indexOf(org1), 1);
+                    state.organisms.splice(state.organisms.indexOf(org2), 1);
+                    
+                    addLogEntry("Особи " + org1.speciesId + " и " + org2.speciesId + localization[config.language].log.symbioticFusion);
+                }
+            ];
+            
+            // Выбираем случайное событие
+            const event = events[Math.floor(Math.random() * events.length)];
+            event();
+        }
+
+        function addLogEntry(message) {
+            const timestamp = Math.floor(state.time);
+            state.logEntries.unshift(`[${timestamp}] ${message}`);
+            if (state.logEntries.length > config.maxLogEntries) state.logEntries.pop();
+            updateLogDisplay();
+        }
+        
+        function updateLogDisplay() {
+            elements.logContainer.innerHTML = state.logEntries.map(entry => `<div class="log-entry">${entry}</div>`).join('');
+        }
+        
+        function updateFactionInfo() {
+            const lang = localization[config.language];
+            let html = `<div class="faction-title">${lang.factionStats}</div>`;
+            for (const [id, faction] of state.factions.entries()) {
+                faction.members = state.organisms.filter(org => org.factionId === id);
+                if (faction.members.length < 1) state.factions.delete(id);
+            }
+            const activeFactions = Array.from(state.factions.values()).filter(f => f.members.length > 2);
+            if (activeFactions.length === 0) html += `<div class="faction-entry">Нет активных фракций</div>`;
+            else {
+                for (const faction of activeFactions) {
+                    html += `<div class="faction-entry"><div style="color: ${faction.color}; font-weight: bold;">${faction.name}</div>
+                        <div class="faction-stats"><span>${lang.factionMembers}:</span><span>${faction.members.length}</span>
+                        <span>${lang.factionPower}:</span><span>${faction.power}</span><span>${lang.factionWars}:</span>
+                        <span>${faction.wars} (${faction.wins} побед)</span></div></div>`;
+                }
+            }
+            elements.factionContainer.innerHTML = html;
+            elements.factionsCount.textContent = activeFactions.length;
+        }
+
+        function initGame() {
+            state.organisms = []; state.foods = []; state.species.clear(); state.factions.clear(); state.time = 0; state.lastUpdate = Date.now();
+            state.nextSpeciesId = 6; state.nextFactionId = 1; state.logEntries = []; state.lastRandomPhraseTime = 0; state.allowFactions = false;
+            state.stats = { totalEatenFood: 0, totalEatenOrganisms: 0, starvedCount: 0, oldAgeCount: 0, killedCount: 0, diseaseCount: 0,
+                birthCount: 0, deathCount: 0, mutationCount: 0, maxLifespan: 0, totalLifespan: 0, deadOrganisms: 0, renegadesCount: 0, infectedCount: 0 };
+            state.history = { population: [], food: [], time: [] };
+            createOasis();
+
+            for (let i = 1; i <= 5; i++) {
+                state.species.set(i, { id: i, count: 0, symbol: ['⁃', '#', '$', '%', '&'][i-1], color: speciesColors[i % speciesColors.length],
+                    totalAge: 0, totalEnergy: 0, totalSpeed: 0, totalAggression: 0, totalPerception: 0, totalEatenFood: 0, totalEatenOrganisms: 0,
+                    totalChildren: 0, totalMutations: 0, maxAge: 0, maxEnergy: 0, hunters: 0, preys: 0, omnivores: 0, renegades: 0, infected: 0 });
+                for (let j = 0; j < 8; j++) state.organisms.push(new Organism(Math.random() * config.width, Math.random() * config.height, i));
+            }
+
+            for (let i = 0; i < 20; i++) state.foods.push({ x: Math.random() * config.width, y: Math.random() * config.height, symbol: '⋇', color: '#d9b3ff' });
+            setTimeout(() => { state.allowFactions = true; }, config.initialFactionDelay);
+            updateStats(); render(); updateLocalization(); addLogEntry("СИМУЛЯЦИЯ ЗАПУЩЕНА");
+        }
+
+        function updateGame() {
+            if (config.paused) return;
+            const now = Date.now(); const delta = (now - state.lastUpdate) / 1000; state.time += delta * config.speed; state.lastUpdate = now;
+            for (let i = state.organisms.length - 1; i >= 0; i--) {
+                if (!state.organisms[i].update()) {
+                    const org = state.organisms[i];
+                    if (org.factionId) {
+                        const faction = state.factions.get(org.factionId);
+                        if (faction) {
+                            const index = faction.members.indexOf(org);
+                            if (index > -1) faction.members.splice(index, 1);
+                            if (faction.members.length < 1) state.factions.delete(org.factionId);
+                        }
+                    }
+                    state.organisms.splice(i, 1);
+                }
+            }
+            for (const [id, faction] of state.factions.entries()) if (faction.members.length < 1) state.factions.delete(id);
+            if (Math.random() < config.foodSpawnChance && state.foods.length < 100) state.foods.push({ x: Math.random() * config.width, y: Math.random() * config.height, symbol: '∴', color: '#d9b3ff' });
+            checkOasisSpawn();
+            triggerRandomEvent();
+            if (state.foods.length < 5 && Math.random() < 0.001) addLogEntry(localization[config.language].log.foodLow);
+            if (state.history.population.length > 1) {
+                const growth = state.history.population[state.history.population.length - 1] - state.history.population[state.history.population.length - 2];
+                if (growth < -5 && Math.random() < 0.01) addLogEntry(localization[config.language].log.populationDecline);
+                else if (growth > 5 && Math.random() < 0.01) addLogEntry(localization[config.language].log.populationGrowth);
+            }
+            if (Math.floor(state.time) % 10 === 0) {
+                if (state.history.time[state.history.time.length - 1] !== Math.floor(state.time)) {
+                    state.history.population.push(state.organisms.length); state.history.food.push(state.foods.length); state.history.time.push(Math.floor(state.time));
+                    if (state.history.time.length > 50) { state.history.population.shift(); state.history.food.shift(); state.history.time.shift(); }
+                }
+            }
+            updateStats(); updateFactionInfo(); render();
+        }
+
+        function updateStats() {
+            for (const species of state.species.values()) {
+                species.count = 0; species.totalAge = 0; species.totalEnergy = 0; species.totalSpeed = 0; species.totalAggression = 0; species.totalPerception = 0;
+                species.totalEatenFood = 0; species.totalEatenOrganisms = 0; species.totalChildren = 0; species.totalMutations = 0; species.maxAge = 0; species.maxEnergy = 0;
+                species.hunters = 0; species.preys = 0; species.omnivores = 0, species.renegades = 0; species.infected = 0;
+            }
+
+            let hunters = 0, preys = 0, omnivores = 0, renegades = 0, infected = 0, totalAge = 0, totalEnergy = 0, totalSpeed = 0, totalAggression = 0;
+            let totalPerception = 0, totalChildren = 0, totalMutations = 0;
+
+            for (const org of state.organisms) {
+                const species = state.species.get(org.speciesId);
+                if (species) {
+                    species.count++; species.totalAge += org.age; species.totalEnergy += org.energy; species.totalSpeed += org.speed; species.totalAggression += org.aggression;
+                    species.totalPerception += org.perception; species.totalEatenFood += org.eatenFood; species.totalEatenOrganisms += org.eatenOrganisms;
+                    species.totalChildren += org.children; species.totalMutations += org.mutations; species.maxAge = Math.max(species.maxAge, org.age);
+                    species.maxEnergy = Math.max(species.maxEnergy, org.energy);
+                    if (org.isRenegade) { species.renegades++; renegades++; } else if (org.isHunter) { species.hunters++; hunters++; }
+                    else if (org.isPrey) { species.preys++; preys++; } else { species.omnivores++; omnivores++; }
+                    if (org.isInfected) { species.infected++; infected++; }
+                    totalAge += org.age; totalEnergy += org.energy; totalSpeed += org.speed; totalAggression += org.aggression; totalPerception += org.perception;
+                    totalChildren += org.children; totalMutations += org.mutations;
+                    if (org.age > state.stats.maxLifespan) state.stats.maxLifespan = org.age;
+                }
+            }
+
+            elements.density.textContent = Math.round((state.organisms.length / config.maxOrganisms) * 100) + '%';
+            elements.speciesCount.textContent = Array.from(state.species.values()).filter(s => s.count > 0).length;
+            elements.renegadesCount.textContent = renegades; elements.infectedCount.textContent = infected; elements.timeValue.textContent = Math.floor(state.time);
+            elements.hunters.textContent = hunters; elements.preys.textContent = preys; elements.omnivores.textContent = omnivores;
+            elements.foodCount.textContent = state.foods.length; elements.totalEatenFood.textContent = state.stats.totalEatenFood;
+            elements.totalEatenOrgs.textContent = state.stats.totalEatenOrganisms; elements.starvedCount.textContent = state.stats.starvedCount;
+            elements.oldAgeCount.textContent = state.stats.oldAgeCount; elements.killedCount.textContent = state.stats.killedCount;
+            elements.diseaseCount.textContent = state.stats.diseaseCount; elements.birthCount.textContent = state.stats.birthCount;
+            elements.deathCount.textContent = state.stats.deathCount; elements.mutationCount.textContent = state.stats.mutationCount;
+            elements.maxLifespan.textContent = state.stats.maxLifespan;
+            if (state.stats.deadOrganisms > 0) elements.avgLifespan.textContent = Math.round(state.stats.totalLifespan / state.stats.deadOrganisms);
+            else elements.avgLifespan.textContent = "0";
+            if (state.time > 0) {
+                elements.birthRate.textContent = (state.stats.birthCount / state.time).toFixed(2);
+                elements.deathRate.textContent = (state.stats.deathCount / state.time).toFixed(2);
+            } else { elements.birthRate.textContent = "0"; elements.deathRate.textContent = "0"; }
+            if (state.organisms.length > 0) {
+                elements.avgAge.textContent = Math.round(totalAge / state.organisms.length);
+                elements.avgEnergy.textContent = Math.round(totalEnergy / state.organisms.length);
+                elements.energyBar.style.width = (totalEnergy / state.organisms.length) + '%';
+                elements.avgSpeed.textContent = (totalSpeed / state.organisms.length).toFixed(2);
+                elements.avgAggression.textContent = (totalAggression / state.organisms.length).toFixed(2);
+                elements.aggressionBar.style.width = (totalAggression / state.organisms.length * 100) + '%';
+                elements.avgPerception.textContent = (totalPerception / state.organisms.length).toFixed(1);
+                elements.avgChildren.textContent = (totalChildren / state.organisms.length).toFixed(1);
+            } else {
+                elements.avgAge.textContent = "0"; elements.avgEnergy.textContent = "0"; elements.energyBar.style.width = "0%";
+                elements.avgSpeed.textContent = "0"; elements.avgAggression.textContent = "0"; elements.aggressionBar.style.width = "0%";
+                elements.avgPerception.textContent = "0"; elements.avgChildren.textContent = "0";
+            }
+            if (state.history.population.length > 1) {
+                const growth = state.history.population[state.history.population.length - 1] - state.history.population[state.history.population.length - 2];
+                elements.populationGrowth.textContent = (growth > 0 ? "+" : "") + growth;
+            } else elements.populationGrowth.textContent = "0";
+            updateSpeciesInfo();
+        }
+
+        function updateSpeciesInfo() {
+            let html = ''; const lang = localization[config.language];
+            for (const species of state.species.values()) {
+                if (species.count > 0) {
+                    const avgAge = Math.round(species.totalAge / species.count); const avgEnergy = Math.round(species.totalEnergy / species.count);
+                    const avgSpeed = (species.totalSpeed / species.count).toFixed(2); const avgAggression = (species.totalAggression / species.count).toFixed(2);
+                    const avgPerception = (species.totalPerception / species.count).toFixed(1); const avgEatenFood = Math.round(species.totalEatenFood / species.count);
+                    const avgEatenOrganisms = Math.round(species.totalEatenOrganisms / species.count); const avgChildren = Math.round(species.totalChildren / species.count);
+                    const avgMutations = (species.totalMutations / species.count).toFixed(1);
+                    let typeText = lang.omnivoresText;
+                    if (species.hunters > species.preys && species.hunters > species.omnivores) typeText = lang.predators;
+                    else if (species.preys > species.hunters && species.preys > species.omnivores) typeText = lang.prey;
+                    html += `<div class="stat-box"><div class="stat-title"><span class="species-color" style="background: ${species.color}"></span>${lang.speciesTitle}${species.symbol}</div>
+                        <div class="stat-row"><span class="stat-label">${lang.individuals}:</span><span class="stat-value">${species.count}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.type}:</span><span class="stat-value">${typeText}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.renegades}:</span><span class="stat-value">${species.renegades}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.infected}:</span><span class="stat-value">${species.infected}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.age}:</span><span class="stat-value">${avgAge}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.energy}:</span><span class="stat-value">${avgEnergy}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.speed}:</span><span class="stat-value">${avgSpeed}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.aggression}:</span><span class="stat-value">${avgAggression}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.perception}:</span><span class="stat-value">${avgPerception}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.children}:</span><span class="stat-value">${avgChildren}</span></div>
+                        <div class="stat-row"><span class="stat-label">${lang.mutations}:</span><span class="stat-value">${avgMutations}</span></div></div>`;
+                }
+            }
+            elements.speciesInfo.innerHTML = html || `<div class="stat-box">${lang.noSpecies}</div>`;
+        }
+
+        function render() {
+            const grid = []; const colors = []; const classes = [];
+            for (let y = 0; y < config.height; y++) {
+                grid[y] = []; colors[y] = []; classes[y] = [];
+                for (let x = 0; x < config.width; x++) { grid[y][x] = ' '; colors[y][x] = '#d9b3ff'; classes[y][x] = ''; }
+            }
+            for (const item of state.oasis) {
+                const x = Math.floor(item.x); const y = Math.floor(item.y);
+                if (x >= 0 && x < config.width && y >= 0 && y < config.height) { grid[y][x] = item.symbol; colors[y][x] = item.color; }
+            }
+            for (const food of state.foods) {
+                const x = Math.floor(food.x); const y = Math.floor(food.y);
+                if (x >= 0 && x < config.width && y >= 0 && y < config.height) { grid[y][x] = food.symbol; colors[y][x] = food.color; }
+            }
+            for (const org of state.organisms) {
+                const x = Math.floor(org.x); const y = Math.floor(org.y);
+                if (x >= 0 && x < config.width && y >= 0 && y < config.height) {
+                    grid[y][x] = org.symbol; colors[y][x] = org.color;
+                    if (org.isRenegade) classes[y][x] = 'renegade'; else if (org.isInfected) classes[y][x] = 'infected';
+                }
+            }
+            let output = '';
+            for (let y = 0; y < config.height; y++) {
+                for (let x = 0; x < config.width; x++) {
+                    const cls = classes[y][x] ? ` class="${classes[y][x]}"` : '';
+                    output += `<span style="color: ${colors[y][x]}"${cls}>${grid[y][x]}</span>`;
+                }
+                output += '\n';
+            }
+            elements.asciiCanvas.innerHTML = output;
+        }
+
+        function updateLocalization() {
+            const lang = localization[config.language];
+            elements.speedButton.textContent = lang.speedButton + config.speed;
+            elements.pauseButton.textContent = config.paused ? lang.resumeButton : lang.pauseButton;
+            elements.resetButton.textContent = lang.resetButton; elements.addOrgButton.textContent = lang.addOrgButton;
+            elements.languageButton.textContent = lang.languageButton; elements.fullscreenButton.textContent = lang.fullscreenButton;
+            document.querySelectorAll('.stat-title')[0].textContent = lang.systemStats;
+            document.querySelectorAll('.stat-title')[1].textContent = lang.demoStats;
+            document.querySelectorAll('.stat-title')[2].textContent = lang.orgStats;
+            updateSpeciesInfo(); updateLogDisplay(); updateFactionInfo();
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(err => { console.error(`Ошибка при включении полноэкранного режима: ${err.message}`); });
+            else if (document.exitFullscreen) document.exitFullscreen();
+        }
+
+        elements.speedButton.addEventListener('click', function() {
+            const speeds = [0.5, 1, 2, 5]; const currentIndex = speeds.indexOf(config.speed);
+            const nextIndex = (currentIndex + 1) % speeds.length; config.speed = speeds[nextIndex];
+            this.textContent = localization[config.language].speedButton + config.speed;
+        });
+
+        elements.pauseButton.addEventListener('click', function() {
+            config.paused = !config.paused; this.textContent = config.paused ? localization[config.language].resumeButton : localization[config.language].pauseButton;
+            state.lastUpdate = Date.now();
+        });
+
+        elements.resetButton.addEventListener('click', initGame);
+
+        elements.addOrgButton.addEventListener('click', function() {
+            if (state.organisms.length >= config.maxOrganisms) return;
+            for (let i = 0; i < 5; i++) {
+                const speciesId = Math.floor(Math.random() * 5) + 1;
+                state.organisms.push(new Organism(Math.random() * config.width, Math.random() * config.height, speciesId));
+            }
+        });
+
+        elements.languageButton.addEventListener('click', function() {
+            config.language = config.language === 'ru' ? 'en' : 'ru'; updateLocalization();
+        });
+
+        elements.fullscreenButton.addEventListener('click', toggleFullscreen);
+
+        document.addEventListener('fullscreenchange', function() {
+            elements.fullscreenButton.textContent = document.fullscreenElement ? "ВЫХОД" : localization[config.language].fullscreenButton;
+        });
+
+        initGame();
+        setInterval(updateGame, config.updateInterval);
+    </script>
+</body>
+</html>
